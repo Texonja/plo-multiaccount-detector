@@ -4,12 +4,13 @@ A desktop tool that flags Pot-Limit Omaha (PLO) accounts likely operated by the 
 
 ## Results
 
-- The bundled iPoker sample contains **150,000 parsed hands** and **2,713 players represented in the statistics**.
+- The bundled iPoker sample contains **150000 parsed hands** and **2713 players represented in the statistics**.
+  All player names in the bundled sample are fictional replacements.
 - In the chronological split-half test, the other half of an account ranked first by score **16.3%** of the time (Top-1). In the first 100 reported test pairs, **60.0%** matched two halves of one account (P@100).
 - Running the bundled backup again with the same configuration reproduces the candidates CSV byte for byte.
 - The parser's reconstructed betting amounts matched iPoker's recorded totals for **99.98% of player-hands**.
 
-The default score cutoff of **28** tied for the best precision in the top 500 and had the highest precision in the top 1,000 across the tested cutoffs.
+The default score cutoff of **28** tied for the best precision in the top 500 and had the highest precision in the top 1000 across the tested cutoffs.
 
 ## Limitations
 
