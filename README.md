@@ -64,3 +64,6 @@ python tools/build_windows.py PLO-Detector-0.9.1-Windows-x64.zip
 - [Full validation and individual ranks](sample_output/validation.json)
 
 ![Main window](docs/screenshots/main.png)
+
+## License
+MIT, see [LICENSE](LICENSE).
