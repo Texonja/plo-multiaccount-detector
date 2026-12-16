@@ -1,14 +1,13 @@
 # PLO Multiaccount Detector 0.9.1
 
-A desktop tool that flags Pot-Limit Omaha (PLO) accounts likely operated by the same person using Hold'em Manager 2 hand histories.
+A desktop tool that compares how Pot-Limit Omaha (PLO) accounts play in Hold'em Manager 2 hand histories. It ranks similar accounts for manual review.
 
 ## Results
 
-- The bundled iPoker sample contains **150000 parsed hands** and **2713 players represented in the statistics**.
-  All player names in the bundled sample are fictional replacements.
-- In the chronological split-half test, the other half of an account ranked first by score **16.3%** of the time (Top-1). In the first 100 reported test pairs, **60.0%** matched two halves of one account (P@100).
-- Running the bundled backup again with the same configuration reproduces the candidates CSV byte for byte.
-- The parser's reconstructed betting amounts matched iPoker's recorded totals for **99.98% of player-hands**.
+- The bundled iPoker sample contains **150000 parsed hands** and **2713 players** represented in the statistics. All player names in the bundled sample are fictional replacements.
+- The test split each account's hands into an earlier and a later half. The other half of the same account ranked first by score **16.3%** of the time. Of the first 100 pairs in the test report, **60.0%** matched two halves of the same account.
+- A repeat run with the bundled backup and the same configuration produced a byte-for-byte match with the published candidates CSV.
+- Reconstructed bets matched iPoker's recorded totals for **99.98%** of the player records in the sample hands.
 
 The default score cutoff of **28** tied for the best precision in the top 500 and had the highest precision in the top 1000 across the tested cutoffs.
 
@@ -20,7 +19,9 @@ The default score cutoff of **28** tied for the best precision in the top 500 an
 
 ## Run on Windows
 
-Extract the Windows ZIP and double-click **PLO-Detector.exe** inside **PLO-Detector-0.9.1**. Python, Tkinter, NumPy, the backup and the sample report are included. [Published Windows release (0.9.1)](https://github.com/Texonja/plo-multiaccount-detector/releases/tag/v0.9.1)
+1. Extract the Windows ZIP. Open **PLO-Detector-0.9.1** and double-click **PLO-Detector.exe**. The bundled sample report opens automatically. [Windows release](https://github.com/Texonja/plo-multiaccount-detector/releases/tag/v0.9.1)
+2. To analyze your own hands, select **Open hand histories** and choose your iPoker archive folder. The tool reads XML files in that folder and its subfolders.
+3. Select a pair in the report to compare its playing statistics. Open **Scoring** to see how each statistic affected the score.
 
 | Ribbon action | What it does |
 | --- | --- |
@@ -30,7 +31,11 @@ Extract the Windows ZIP and double-click **PLO-Detector.exe** inside **PLO-Detec
 | Open report | Open a candidate CSV. Older likelihood scores are converted to the current scale on display and export. Keep the original `summary.json` alongside it for database totals. |
 | Export CSV | Save visible pairs in the current order with all report columns. |
 
-The sample opens at startup. Select a pair to compare profiles and open **Scoring** for each stat's contribution. Click a heading to sort, **Ctrl+F** to find a player and **Esc** to clear the search. New analyses go to `reports/`.
+Click a heading to sort. Press **Ctrl+F** to find a player and **Esc** to clear the search. New reports go to `reports/`.
+
+## Read a result
+
+Suppose two accounts have **Score 81**, **Mutual rank 1** and **12 shared hands**. They are each other's closest match by score and played together in 12 recorded hands. The report lists them above a pair with **Score 92** and **Mutual rank 3** because it sorts by mutual rank first. Shared hands are evidence of overlap in the archive. Review the actual hands before drawing a conclusion.
 
 ## Run from source
 
@@ -49,14 +54,7 @@ python -m plo_multiaccount_detector --input database.pghembk --out reports/my_ru
 
 For a hand-history folder, use `python -m plo_multiaccount_detector --input "I:\HM2Archive\IPoker\2025\01" --out reports/january`.
 
-Add `--no-validate` to skip the self-test. Run the test suite with `python -m unittest discover -s tests`.
-
-To build the portable ZIP using 64-bit python.org Python on Windows with Tcl/Tk installed:
-
-```powershell
-python -m pip install -r requirements.txt distlib==0.4.2
-python tools/build_windows.py PLO-Detector-0.9.1-Windows-x64.zip
-```
+Add `--no-validate` to skip the self-test. See the methodology for test and build commands.
 
 ## Further reading
 

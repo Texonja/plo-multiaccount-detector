@@ -1,8 +1,14 @@
 # Methodology
 
+## Hands used in the report
+
+The default analysis reads iPoker Pot-Limit Omaha hands from a Hold'em Manager 2 backup, a SQL dump, or a folder of XML hand histories. The importer searches subfolders and skips duplicate game numbers from the same site. The report uses 5- and 6-handed play for its statistics and requires at least 50 hands per account by default. It counts shared hands across all observed table sizes.
+
 ## Scoring
 
-The score compares two explanations for the counts observed in each stat. In the first, both accounts have the same underlying frequency. In the second, each account has a frequency drawn independently from the player population. For each stat, the detector estimates how common 400 possible playing frequencies are between 0.0025 and 0.9975. It fits these weights to all full-run profiles with 300 expectation-maximization steps. After each step it smooths the grid with a Gaussian kernel (three grid steps of standard deviation) and normalizes it. The grid can capture several common playing styles. The fitted weights are in `summary.json` under `grid_prior`.
+For each statistic, the detector compares two models. One uses the same underlying frequency for both accounts. The other draws a frequency independently for each account from the player population.
+
+The detector uses a grid of 400 possible frequencies from 0.0025 to 0.9975. It fits the weights to all profiles from the full run in 300 expectation-maximization steps. After each step it smooths the weights with a Gaussian kernel with a standard deviation of three grid steps. It then normalizes the weights. The grid can represent several common playing styles. The fitted weights are in `summary.json` under `grid_prior`.
 
 | Stat | Successes / opportunities |
 | --- | --- |
@@ -12,23 +18,49 @@ The score compares two explanations for the counts observed in each stat. In the
 | WTSD | Showdowns / flops seen |
 | W$SD | Winning showdowns / showdowns |
 
-Score = 10 × the sum of the active base-10 log likelihood ratios. A contribution of +10 gives the shared-frequency explanation ten times as much weight for that stat. A score of 8.94 in version 0.9 reads 89.4 on this scale. Scores can exceed 100. The CSV keeps full precision for sorting, and includes the unscaled total in `score_log10_lr` and the unscaled components in the individual `*_log10_lr` columns. Negative contributions favor separate frequencies. A player with zero opportunities contributes zero to that comparison. Conditioning PFR on VPIP reduces the overlap between the two preflop measures. Other correlations and changes in opponents or stakes can still affect the total. **The score ranks similarity. It does not give the probability of a shared identity.**
+The score is 10 times the sum of the base-10 log likelihood ratios for the enabled statistics. A contribution of +10 means the counts are ten times as likely under the shared-frequency model for that statistic. A negative contribution favors separate frequencies. A statistic contributes zero when either account has no opportunities.
 
-The report uses 5- and 6-handed play and requires 50 hands per account by default. Each eligible player gets a list of their 50 closest neighbors by score. **Mutual rank** is the worse of the two directional ranks. A missing direction receives 51. A mutual rank of 1 means each is the other's closest match. `neighbor_list_size` controls the list length. Ties within a list use the account name.
+Version 0.9.1 multiplies scores by 10. For example, a score of 8.94 in version 0.9 reads 89.4 on the current scale. Scores can exceed 100. The detector ranks pairs before rounding the scores to nine decimal places for CSV export. The CSV also records the unscaled total in `score_log10_lr` and the individual contributions in the `*_log10_lr` columns.
 
-The default threshold in `config.json` is `min_score_points_to_report: 28`. Older configs using `min_score_to_report` are converted automatically. The report orders qualifying pairs by ascending mutual rank and then descending score, and keeps up to 2,000 pairs. On the 150,000-hand sample, **4,793 pairs** pass the filter and **2,000** appear in the report. Shared hands and dates provide review context. Any account seated in more than half of all parsed hands is labeled **probable database owner** and retains its normal eligibility. The CSV includes the previous Beta score in `legacy_beta_score` on the same ×10 scale, alongside the earlier points columns.
+Conditioning PFR on VPIP reduces the overlap between the two measures. Correlation between other statistics and differences in opponents or stakes can still affect the total. Use the score as a measure of similarity. A conclusion about shared ownership requires independent evidence.
+
+## Rank and filter pairs
+
+The detector lists the 50 closest matches by score for each eligible account. **Mutual rank** is the higher number of the two ranks. For example, if A ranks B second and B ranks A fourth, the mutual rank is 4. With the default list length, a missing match receives rank 51. Set `neighbor_list_size` to change the list length. Ties within a list use the account name.
+
+The default minimum score is 28. Set `min_score_points_to_report` in `config.json` to change it. The detector converts the older `min_score_to_report` setting automatically. It sorts qualifying pairs first by lowest mutual rank, then by highest score. It keeps up to 2,000 pairs. In the 150,000-hand sample, 4,793 pairs pass the cutoff and 2,000 appear in the report.
+
+Shared hands and dates give context for manual review. The detector labels any account seated in more than half of the parsed hands **probable database owner** and applies the standard eligibility rules to it. The CSV includes the previous Beta score in `legacy_beta_score` on the same ×10 scale, alongside the earlier points columns.
 
 ## Behavioral stats
 
-- **Bet sizing** uses the incremental chips committed by the time of the action, including blinds. Each first postflop bet is small through 40% of the pot, medium through 75%, or large above 75%. The model scores small out of all bets, then large out of non-small bets. Preflop, the first raise counts as pot-sized at 95% or more of the pot-limit maximum, measured in additional chips after accounting for the blind and call. The first raise may follow a limper. Type 7 all-ins fund the pot and are excluded from sizing samples. The fraction histograms in `summary.json` use inclusive upper edges with a final overflow bin. The sample includes 61 bets above their reconstructed pot. The action log leaves the exact cause unresolved.
-- **Positional RFI** tracks open-raises with no prior voluntary investment. It derives EP, CO, BTN and SB from the button and active seats. A player who limps uses an opportunity. Missing button information leaves RFI unobserved.
-- **Frequency stats** count a flop c-bet chance when the last preflop raiser can bet an unopened flop. Folds to c-bets and flop check-raises use responses to the initial bet before an intervening raise. Fold to 3Bet uses the first preflop raiser's response to a 3Bet before a 4Bet.
+### Bet sizing
 
-**Playing profile** shows the new stats with both players' opportunity counts. **Scoring** lists the terms included in the total. Set `bet_sizing`, `positional_rfi`, and `postflop_frequency` under `behavior_groups` in `config.json` to select the groups included in scoring. The CSV includes all measured rates, opportunities and component LRs.
+The detector reconstructs the pot from chips added on each action, including blinds. It classifies the first postflop bet on each street as small (up to 40% of the pot), medium (above 40% and up to 75%), or large (above 75%). It measures the share of all bets that are small and the share of medium and large bets that are large.
+
+The first preflop raise counts as pot-sized at 95% or more of the pot-limit maximum. The calculation uses additional chips after accounting for the blind and call. An earlier limp is allowed. Type 7 all-ins add to the pot and are excluded from the sizing sample.
+
+The histograms in `summary.json` include each bin's upper edge and have a final bin for values above the last edge. The sample has 61 bets above the reconstructed pot. The action log leaves the cause unresolved.
+
+### Raise first in by position
+
+Raise first in (RFI) measures how often a player opens with a raise before any player voluntarily puts chips into the pot. A limp counts as a missed raise opportunity. The detector uses the button and active seats to assign early position (EP), cutoff (CO), button (BTN) and small blind (SB). It needs the button position to record RFI.
+
+### Responses to bets and raises
+
+- A flop continuation bet (c-bet) opportunity occurs when the last preflop raiser can bet before anyone else bets on the flop.
+- Fold to flop c-bet and flop check-raise use the response to the first bet before another player raises.
+- Fold to 3Bet uses the opening raiser's response to the first re-raise, before a 4Bet.
+
+**Playing profile** shows both accounts' rates and opportunity counts. **Scoring** shows which statistics contribute to the total. Set `bet_sizing`, `positional_rfi`, and `postflop_frequency` under `behavior_groups` in `config.json` to select which groups contribute. The CSV includes all measured rates, opportunity counts and likelihood ratio terms.
 
 ## Split-half self-test
 
-The primary split orders each account's stat-sample hands by timestamp, breaking ties by hand ID. The first and second halves come from different periods of the same account, with no deliberate style change. Parity splits by even and odd hand IDs within the same period. Hands with missing timestamps remain in parity and the full profile. Priors use the full sample.
+The chronological test orders each account's hands by timestamp and uses the hand ID to break ties. It splits those hands into an earlier half and a later half. It checks whether the detector ranks two halves from the same account together. The test assumes no deliberate change in style. Both threshold tuning and validation use the same sample.
+
+The parity test splits each account's hands by even and odd hand IDs. Both halves cover the same period. Hands with missing timestamps remain in the parity test and the full profile. The detector fits the priors to the full sample for both tests.
+
+Precision at 100 (P@100) is the share of the first 100 pairs in the test report that match two halves of one account. The test uses the report's filter, sort order and row limit. Top-1 uses score rank for each half and measures how often the other half of the same account ranks first.
 
 ### Ablation
 
@@ -73,3 +105,18 @@ The default is **28**. It ties for the best P@500 and has the highest P@1,000 am
 Type 23 is a raise to the stated street total. A raise to 1.75 from a posted blind of 0.50 adds 1.25. Type 7 adds its full amount to the previous contribution. Its new street total determines whether the action calls, bets or raises. Blinds carry into preflop. A dealt flop counts even when the board runs out without further betting.
 
 On the sample, parsed action amounts reconcile with the XML player `bet` in 769,270 of 769,435 player-hands (99.98%). Version 0.8 reconciled 727,280 (94.52%). Reproduce the check with `python tools/audit_ipoker.py database.pghembk`.
+
+## Test and build
+
+Run the tests from the repository root.
+
+```powershell
+python -m unittest discover -s tests
+```
+
+To build the portable ZIP, use 64-bit Python from python.org on Windows with Tcl/Tk installed. Run these commands from the repository root.
+
+```powershell
+python -m pip install -r requirements.txt distlib==0.4.2
+python tools/build_windows.py PLO-Detector-0.9.1-Windows-x64.zip
+```
